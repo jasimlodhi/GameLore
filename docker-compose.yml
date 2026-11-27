@@ -1,0 +1,15 @@
+# Run the API in a container exactly as it will run on AWS:
+#   docker compose up --build
+# Then open http://localhost:8000/api/health
+#
+# The frontend runs with `npm run dev` during development; in production it is
+# a static build that will be hosted separately (planned: S3 + CloudFront).
+
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env
+    restart: unless-stopped

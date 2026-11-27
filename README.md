@@ -1,0 +1,73 @@
+# GameLore
+
+An AI-powered Elden Ring encyclopedia and chat assistant, built on a custom
+Retrieval-Augmented Generation (RAG) pipeline: Python, FastAPI, Supabase
+Postgres + pgvector, local embeddings and Groq-hosted LLMs. Planned deployment: AWS (free tier).
+
+> Status: **Milestone 0: project skeleton.** See [docs/architecture.md](docs/architecture.md).
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Frontend | React, TypeScript, Tailwind CSS (Vite) |
+| Backend | Python 3.12, FastAPI |
+| Database | Supabase Postgres + pgvector, Supabase Auth |
+| Embeddings | `BAAI/bge-small-en-v1.5` (384-d), run locally |
+| LLM / speech-to-text | Groq free tier |
+| Deployment | Docker → AWS (free tier) |
+
+Everything runs on free tiers.
+
+## Running locally
+
+Prerequisites: Python 3.12+, Node.js 22+, and optionally Docker.
+
+### Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Windows:  .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env          # Windows: copy .env.example .env
+uvicorn app.main:app --reload
+```
+
+- Health check: http://localhost:8000/api/health
+- Interactive API docs: http://localhost:8000/docs
+- Tests and lint: `pytest` and `ruff check .`
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The page should say **Backend online**.
+
+### Backend in Docker
+
+```bash
+docker compose up --build
+```
+
+## Project structure
+
+```
+backend/     FastAPI app, tests, (later) ingestion scripts and evals
+frontend/    React + TypeScript single-page app
+docs/        Architecture notes and decision records
+.github/     CI workflow
+```
+
+## Data and licensing
+
+Knowledge-base text will come from community wikis licensed under
+CC BY-SA. Every answer links to the source pages it used. The scraped corpus
+is not committed to this repository; only the scripts that build it are.
+Elden Ring is a trademark of FromSoftware / Bandai Namco. This is a
+non-commercial fan project.
