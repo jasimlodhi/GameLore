@@ -47,7 +47,12 @@ Backend (from `backend/`, venv activated):
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload     # http://localhost:8000/api/health
 ruff check . && ruff format --check . && pytest
+python -m ingest.fetch_pages      # wiki -> data/raw/ (network, rate-limited; --recrawl, --limit N)
+python -m ingest.clean_pages      # data/raw -> data/clean/ (offline)
 ```
+
+Ingestion etiquette: never parallelize requests to the wiki or lower the 1 s interval.
+Tests must not hit the network (use `httpx.MockTransport`).
 
 Frontend (from `frontend/`):
 

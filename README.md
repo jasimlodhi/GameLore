@@ -4,7 +4,7 @@ An AI-powered Elden Ring encyclopedia and chat assistant, built on a custom
 Retrieval-Augmented Generation (RAG) pipeline: Python, FastAPI, Supabase
 Postgres + pgvector, local embeddings and Groq-hosted LLMs. Planned deployment: AWS (free tier).
 
-> Status: **Milestone 0: project skeleton.** See [docs/architecture.md](docs/architecture.md).
+> Status: **Milestone 1: wiki ingestion done.** See [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 
@@ -48,6 +48,17 @@ npm run dev
 ```
 
 Open http://localhost:5173. The page should say **Backend online**.
+
+### Building the knowledge base
+
+From `backend/` with the venv active:
+
+```bash
+python -m ingest.fetch_pages   # download ~4,000 wiki pages (~2 min, rate-limited)
+python -m ingest.clean_pages   # clean them into sections (offline, ~30 s)
+```
+
+Output goes to `data/` (git-ignored). See `data/clean/report.json` for what was kept and dropped.
 
 ### Backend in Docker
 

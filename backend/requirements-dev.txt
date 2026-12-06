@@ -3,3 +3,8 @@
 pytest>=8.0
 httpx>=0.27   # required by FastAPI's TestClient
 ruff>=0.6
+
+# Ingestion scripts (offline, run on a dev machine; not in the Docker image)
+# No prebuilt wheel for Python 3.14 on Windows yet. If install fails asking for
+# "Microsoft Visual C++", set WITH_EXTENSION=0 to use the pure-Python parser.
+mwparserfromhell>=0.7,<0.8
