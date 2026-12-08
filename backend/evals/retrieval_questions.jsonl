@@ -1,0 +1,35 @@
+{"question": "Where can I find the Moonveil katana?", "expected": ["Moonveil"], "kind": "item location"}
+{"question": "What does the Alabaster Lord drop?", "expected": ["Alabaster Lord"], "kind": "drops"}
+{"question": "Who stole the Rune of Death?", "expected": ["Ranni the Witch", "Rune of Death", "Night of Black Knives"], "kind": "lore"}
+{"question": "Who is the boss of Stormveil Castle?", "expected": ["Godrick the Grafted", "Stormveil Castle"], "kind": "boss"}
+{"question": "What is the Erdtree?", "expected": ["Erdtree"], "kind": "lore"}
+{"question": "Who is Malenia's twin brother?", "expected": ["Malenia, Blade of Miquella", "Miquella of the Haligtree"], "kind": "character"}
+{"question": "What is scarlet rot and where does it come from?", "expected": ["Scarlet Rot"], "kind": "lore"}
+{"question": "Who guards the entrance to the Abyssal Woods?", "expected": ["Abyssal Woods", "Jori, Elder Inquisitor"], "kind": "location"}
+{"question": "What does the Erdtree's Favor talisman do?", "expected": ["Erdtree's Favor"], "kind": "item effect"}
+{"question": "Who is Melina and what is her role?", "expected": ["Melina"], "kind": "character"}
+{"question": "What happened on the Night of Black Knives?", "expected": ["Night of Black Knives", "Godwyn the Golden"], "kind": "lore"}
+{"question": "Who is the queen of the Academy of Raya Lucaria?", "expected": ["Rennala, Queen of the Full Moon", "Academy of Raya Lucaria"], "kind": "character"}
+{"question": "Why did General Radahn stop the stars from moving?", "expected": ["Starscourge Radahn"], "kind": "lore"}
+{"question": "What is the Frenzied Flame?", "expected": ["Frenzied Flame"], "kind": "lore"}
+{"question": "Who is Radagon and how is he related to Marika?", "expected": ["Radagon of the Golden Order", "Queen Marika the Eternal"], "kind": "lore"}
+{"question": "How do I get the Rivers of Blood katana?", "expected": ["Rivers of Blood"], "kind": "item location"}
+{"question": "What does the Golden Order believe in?", "expected": ["Golden Order"], "kind": "lore"}
+{"question": "Who is Messmer the Impaler?", "expected": ["Messmer the Impaler"], "kind": "character"}
+{"question": "Which item lets me summon spirit ashes?", "expected": ["Spirit Calling Bell"], "kind": "item"}
+{"question": "Which talisman increases maximum HP?", "expected": ["Crimson Amber Medallion"], "kind": "item effect"}
+{"question": "What is the name of the spectral steed I ride?", "expected": ["Torrent"], "kind": "character"}
+{"question": "How do I reach Miquella's Haligtree?", "expected": ["Miquella's Haligtree", "Elphael, Brace of the Haligtree"], "kind": "location"}
+{"question": "Who is Blaidd the Half-Wolf loyal to?", "expected": ["Blaidd the Half-Wolf"], "kind": "character"}
+{"question": "Which spirit ash summons a copy of the player?", "expected": ["Mimic Tear Ashes"], "kind": "item"}
+{"question": "How did Godwyn the Golden die?", "expected": ["Godwyn the Golden", "Night of Black Knives"], "kind": "lore"}
+{"question": "What is the Lake of Rot?", "expected": ["Lake of Rot"], "kind": "location"}
+{"question": "Who is Fia the Deathbed Companion?", "expected": ["Fia, Deathbed Companion"], "kind": "character"}
+{"question": "Where is the Black Knife armor set found?", "expected": ["Black Knife Set"], "kind": "item location"}
+{"question": "Who was the first Elden Lord?", "expected": ["Godfrey, First Elden Lord"], "kind": "character"}
+{"question": "What is the Dark Moon Greatsword and who gives it?", "expected": ["Dark Moon Greatsword", "Ranni the Witch"], "kind": "item"}
+{"question": "What are the Great Runes?", "expected": ["Great Runes"], "kind": "lore"}
+{"question": "What is the Scadutree in the Realm of Shadow?", "expected": ["Scadutree", "Realm of Shadow"], "kind": "lore (DLC)"}
+{"question": "Who is Mohg, Lord of Blood?", "expected": ["Mohg, Lord of Blood"], "kind": "character"}
+{"question": "Who are the Godskin Apostles?", "expected": ["Godskin Apostles"], "kind": "lore"}
+{"question": "What is the Flask of Wondrous Physick used for?", "expected": ["Flask of Wondrous Physick"], "kind": "item"}

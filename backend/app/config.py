@@ -11,9 +11,10 @@ milestones. They are NEVER hardcoded and NEVER sent to the frontend.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +33,17 @@ class Settings(BaseSettings):
     # pydantic-settings parses list fields from the environment as JSON, so in .env write e.g.
     # CORS_ORIGINS=["http://localhost:5173","https://gamelore.example.com"]
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+
+    # Postgres connection string (Supabase session pooler). SecretStr keeps it out of
+    # logs and tracebacks: printing it shows '**********'. Optional so the health
+    # check, tests and CI work without a database.
+    database_url: SecretStr | None = None
+
+    # Embedding model (must be the same for documents and questions).
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Where fastembed stores the downloaded model. Default: <repo>/data/models (git-ignored,
+    # on the same drive as the project instead of the system Temp folder).
+    model_cache_dir: Path = Path(__file__).resolve().parents[2] / "data" / "models"
 
 
 @lru_cache

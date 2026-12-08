@@ -4,7 +4,7 @@ An AI-powered Elden Ring encyclopedia and chat assistant, built on a custom
 Retrieval-Augmented Generation (RAG) pipeline: Python, FastAPI, Supabase
 Postgres + pgvector, local embeddings and Groq-hosted LLMs. Planned deployment: AWS (free tier).
 
-> Status: **Milestone 1: wiki ingestion done.** See [docs/architecture.md](docs/architecture.md).
+> Status: **Milestone 2: embeddings + vector search done** (hit@5 91% on a 35-question eval). See [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 
@@ -59,6 +59,15 @@ python -m ingest.clean_pages   # clean them into sections (offline, ~30 s)
 ```
 
 Output goes to `data/` (git-ignored). See `data/clean/report.json` for what was kept and dropped.
+
+Then, with `DATABASE_URL` set in `backend/.env` (Supabase session pooler):
+
+```bash
+python -m db.migrate           # create tables, pgvector index, search function
+python -m ingest.embed_chunks  # chunk + embed locally (~20 min on a laptop CPU)
+python -m ingest.load_db       # upload to Supabase
+python -m evals.retrieval      # measure retrieval quality
+```
 
 ### Backend in Docker
 

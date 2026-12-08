@@ -49,7 +49,15 @@ uvicorn app.main:app --reload     # http://localhost:8000/api/health
 ruff check . && ruff format --check . && pytest
 python -m ingest.fetch_pages      # wiki -> data/raw/ (network, rate-limited; --recrawl, --limit N)
 python -m ingest.clean_pages      # data/raw -> data/clean/ (offline)
+python -m db.migrate              # apply SQL migrations (needs DATABASE_URL)
+python -m ingest.embed_chunks     # data/clean -> data/index/ (CPU, ~18 min)
+python -m ingest.load_db          # data/index -> Supabase (batched, resumable, skips unchanged)
+python -m evals.retrieval         # retrieval quality: hit@1, hit@5, MRR
 ```
+
+Schema changes: add a new numbered file in `backend/db/migrations/`; never edit an applied one.
+Run `evals.retrieval` before and after any change to chunking, embedding or search, and
+report the numbers.
 
 Ingestion etiquette: never parallelize requests to the wiki or lower the 1 s interval.
 Tests must not hit the network (use `httpx.MockTransport`).
