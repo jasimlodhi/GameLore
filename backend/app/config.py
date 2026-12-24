@@ -6,8 +6,8 @@ Why pydantic-settings?
     required is missing. That means a misconfigured deployment crashes
     immediately with a clear error instead of failing on the first request.
 
-Secrets (Groq key, Supabase service-role key) will be added here in later
-milestones. They are NEVER hardcoded and NEVER sent to the frontend.
+Secrets (DATABASE_URL, GROQ_API_KEY, later the Supabase service-role key) are SecretStr:
+NEVER hardcoded, NEVER logged, NEVER sent to the frontend.
 """
 
 from functools import lru_cache
@@ -44,6 +44,21 @@ class Settings(BaseSettings):
     # Where fastembed stores the downloaded model. Default: <repo>/data/models (git-ignored,
     # on the same drive as the project instead of the system Temp folder).
     model_cache_dir: Path = Path(__file__).resolve().parents[2] / "data" / "models"
+
+    # --- Chat (Milestone 3) ---
+    # Groq API key (console.groq.com). Optional so tests and CI run without it; /api/chat
+    # answers 503 when it is missing.
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    chat_model: str = "openai/gpt-oss-120b"
+    # gpt-oss "thinks" before answering. Low effort = faster, fewer tokens; the thinking text
+    # itself is never returned to us (include_reasoning=false).
+    chat_reasoning_effort: Literal["low", "medium", "high"] = "low"
+    # Upper bound for answer + hidden reasoning tokens. The free tier allows ~8,000 tokens per
+    # minute for gpt-oss-120b, so prompt + answer must stay small.
+    chat_max_tokens: int = 1024
+    # How many chunks the LLM sees as sources.
+    retrieval_k: int = 5
 
 
 @lru_cache

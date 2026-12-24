@@ -4,7 +4,7 @@ An AI-powered Elden Ring encyclopedia and chat assistant, built on a custom
 Retrieval-Augmented Generation (RAG) pipeline: Python, FastAPI, Supabase
 Postgres + pgvector, local embeddings and Groq-hosted LLMs. Planned deployment: AWS (free tier).
 
-> Status: **Milestone 2: embeddings + vector search done** (hit@5 91% on a 35-question eval). See [docs/architecture.md](docs/architecture.md).
+> Status: **Milestone 3: streaming `/api/chat` with citations done** (retrieval hit@5 91% on a 35-question eval). See [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 
@@ -37,6 +37,8 @@ uvicorn app.main:app --reload
 
 - Health check: http://localhost:8000/api/health
 - Interactive API docs: http://localhost:8000/docs
+- Ask a question (needs `DATABASE_URL` and `GROQ_API_KEY` in `.env`; streams Server-Sent Events):
+  `curl -N -X POST http://localhost:8000/api/chat -H "content-type: application/json" -d '{"question":"Who are Rennala\'s children?"}'`
 - Tests and lint: `pytest` and `ruff check .`
 
 ### Frontend

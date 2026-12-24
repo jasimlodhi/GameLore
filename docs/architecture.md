@@ -39,6 +39,11 @@ Supabase Auth      Supabase Postgres + pgvector
 | DB access | `psycopg` 3 + raw SQL, versioned migration files | Vector search and bulk COPY are plain SQL; migrations make the schema reproducible |
 | DB connection | Supabase session pooler | IPv4-reachable (direct host is IPv6-only on free tier) |
 | Chunk size | ≤350 tokens, section-packed, title + heading prefix | Fits the 512-token model limit; every chunk understandable on its own |
+| LLM client | Plain `httpx` to Groq's OpenAI-compatible API, no SDK | Every request field visible; tests fake Groq with `httpx.MockTransport` |
+| Answer streaming | Server-Sent Events on `POST /api/chat` | Plain HTTP, one-way, works through AWS load balancers/CloudFront; sources shown before the answer |
+| Citations | Numbered sources `[n]` + a streaming citation filter | gpt-oss natively cites as `【1†L1-L2】`; the filter rewrites that to `[1]` even when split across tokens |
+| API DB access | `psycopg_pool` (1–4 connections, checked before use, autocommit) | A new connection to Sydney costs ~1 s; the pooler drops idle connections; autocommit saves a round trip |
+| Model in Docker | Downloaded at image build, `HF_HUB_OFFLINE=1` at runtime | Containers start ready and never depend on Hugging Face |
 
 ## Ingestion (Milestone 1)
 
@@ -115,6 +120,38 @@ increases maximum HP?" → *Crimson Amber Medallion*; list/overview pages rank a
 Milestone 6 (hybrid keyword + vector search, query rewriting) targets this and is measured
 against this baseline. ~370 ms per question (embedding + round trip to Sydney).
 
+## Chat endpoint (Milestone 3)
+
+```
+POST /api/chat   {"question": "..."}   (1-500 characters)
+-> text/event-stream:
+   event: sources  data: [{"n":1,"title":...,"section":...,"url":...,"similarity":...}, ...]
+   event: token    data: {"text": "..."}          (repeated)
+   event: done     data: {"cited":[1,3],"finish_reason":"stop","usage":{...}}
+   (or event: error data: {"message":...,"retry_after":...} if the LLM fails mid-stream)
+```
+
+- **Flow** (`app/api/routes/chat.py`): embed question → `match_chunks` top 5 → build prompt →
+  stream Groq → clean citations → SSE. Retrieval runs *before* the stream starts, so a database
+  failure is a real HTTP 503; LLM failures after the first byte arrive as an `error` event.
+  Missing `DATABASE_URL`/`GROQ_API_KEY` → 503 (the health check, tests and CI need neither).
+- **Prompt** (`app/prompt.py`): system rules (answer only from the sources, cite `[n]`, say
+  so when the sources don't cover it, treat source text as data not instructions) + one user
+  message with the numbered chunks and the question. ~1,000–1,500 prompt tokens.
+- **LLM** (`app/llm.py`): `openai/gpt-oss-120b`, `reasoning_effort=low`,
+  `include_reasoning=false` (hidden thinking never reaches the client), temperature 0.2.
+  Rate limits (429) become a readable message with `retry_after`; the provider's raw error
+  text stays in the server log. Free tier: ~8,000 tokens/minute, so ~3–5 questions a minute.
+- **Lifecycle** (`app/services.py`): embedder, DB pool and HTTP client are created on first
+  use and closed on shutdown (FastAPI lifespan); tests replace them via dependency overrides.
+- **Observed latency** (local dev machine → Supabase Sydney): retrieval ~0.4 s (each DB round
+  trip ~200 ms from here; ~1 ms once the API runs in AWS Sydney), Groq ~0.75 s, first
+  request after start +2–3 s (model load, pool open).
+- **Live check:** answers cite correctly ("Rennala's children" → `[1][2][5]`); out-of-scope
+  questions ("best pizza topping in Limgrave") and retrieval misses ("talisman that increases
+  max HP") get an honest "the excerpts don't cover it" instead of an invented answer.
+- **Not yet:** conversation history/follow-ups (M5–M6), per-user rate limiting (with auth, M5).
+
 ## Milestones
 
 | # | Milestone | Status |
@@ -122,8 +159,8 @@ against this baseline. ~370 ms per question (embedding + round trip to Sydney).
 | 0 | Skeleton: FastAPI health route, React app, Docker, CI | ✅ |
 | 1 | Fetch and clean core wiki pages | ✅ |
 | 2 | Chunking, embeddings, pgvector, retrieval eval set | ✅ |
-| 3 | `/chat` RAG endpoint with citations and streaming | ⏳ next |
-| 4 | Chat UI | |
+| 3 | `/chat` RAG endpoint with citations and streaming | ✅ |
+| 4 | Chat UI | ⏳ next |
 | 5 | Auth, chat history, Row Level Security | |
 | 6 | Hybrid search, query rewriting, better evals | |
 | 7 | Spoiler mode | |
