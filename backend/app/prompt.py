@@ -7,7 +7,7 @@ which sources the answer actually used.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.retrieval import RetrievedChunk
 
@@ -36,13 +36,63 @@ class Source:
     section: str
     url: str
     similarity: float
+    image: str | None = None  # thumbnail URL on the wiki
+    kind: str | None = None  # infobox type, e.g. "weapon", "character"
+    facts: list[tuple[str, str]] = field(default_factory=list)  # a few infobox facts
 
 
 def sources_for(chunks: list[RetrievedChunk]) -> list[Source]:
     return [
-        Source(n=i, title=c.title, section=c.section, url=c.url, similarity=round(c.similarity, 3))
+        Source(
+            n=i,
+            title=c.title,
+            section=c.section,
+            url=c.url,
+            similarity=round(c.similarity, 3),
+            image=c.image_url,
+            kind=c.infobox_type,
+            facts=codex_facts(c.infobox),
+        )
         for i, c in enumerate(chunks, start=1)
     ]
+
+
+# Infobox keys worth showing on a codex card, in order of preference, with display labels.
+_FACT_KEYS = {
+    "type": "Type",
+    "classification": "Classification",
+    "location": "Location",
+    "effects": "Effect",
+    "effect": "Effect",
+    "skills": "Skill",
+    "aka": "Also known as",
+    "affiliation": "Affiliation",
+    "weight": "Weight",
+}
+
+
+def codex_facts(
+    infobox: dict[str, str], limit: int = 4, max_len: int = 90
+) -> list[tuple[str, str]]:
+    """Up to `limit` short (label, value) facts from an infobox, for display."""
+    facts: list[tuple[str, str]] = []
+    seen_labels: set[str] = set()
+    for key, label in _FACT_KEYS.items():
+        value = infobox.get(key)
+        if not isinstance(value, str) or label in seen_labels:
+            continue
+        # The cleaner joins list items with "; " and leaves "; ;" where items were empty.
+        parts = [p.strip() for p in value.split(";") if p.strip()]
+        text = "; ".join(parts)
+        if not text or text in {"-", "0"}:
+            continue
+        if len(text) > max_len:
+            text = text[: max_len - 1].rsplit(" ", 1)[0].rstrip(";,") + "…"
+        facts.append((label, text))
+        seen_labels.add(label)
+        if len(facts) == limit:
+            break
+    return facts
 
 
 def build_messages(question: str, chunks: list[RetrievedChunk]) -> list[dict[str, str]]:

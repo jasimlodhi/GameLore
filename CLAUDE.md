@@ -52,6 +52,7 @@ python -m ingest.clean_pages      # data/raw -> data/clean/ (offline)
 python -m db.migrate              # apply SQL migrations (needs DATABASE_URL)
 python -m ingest.embed_chunks     # data/clean -> data/index/ (CPU, ~18 min)
 python -m ingest.load_db          # data/index -> Supabase (batched, resumable, skips unchanged)
+python -m ingest.fetch_images     # infobox images -> pages.image_url (network, rate-limited)
 python -m evals.retrieval         # retrieval quality: hit@1, hit@5, MRR
 ```
 

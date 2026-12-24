@@ -95,3 +95,44 @@ def test_citation_filter_leaves_other_brackets_alone() -> None:
 
     assert run_filter(text) == text
     assert run_filter("[" + "x" * 40 + "]") == "[" + "x" * 40 + "]"
+
+
+def test_codex_facts_picks_useful_keys_and_cleans_values() -> None:
+    from app.prompt import codex_facts
+
+    infobox = {
+        "voice": "Someone",
+        "location": "Caelid; ; Land of Shadows",
+        "classification": "Demigod; Shardbearer",
+        "aka": "x" * 200,
+        "type": "-",
+        "weight": "0",
+    }
+
+    facts = codex_facts(infobox)
+
+    assert facts[0] == ("Classification", "Demigod; Shardbearer")
+    assert facts[1] == ("Location", "Caelid; Land of Shadows")
+    assert facts[2][0] == "Also known as" and facts[2][1].endswith("…")
+    assert len(facts) == 3  # "-" and "0" are skipped, "voice" is not a codex key
+
+
+def test_sources_carry_image_kind_and_facts() -> None:
+    chunk = RetrievedChunk(
+        chunk_id=1,
+        page_id=2,
+        title="Moonveil",
+        url="u",
+        section="Introduction",
+        content="Moonveil > Introduction",
+        similarity=0.7,
+        image_url="https://img/moonveil.png",
+        infobox_type="weapon",
+        infobox={"type": "Katana", "skills": "Transient Moonlight"},
+    )
+
+    source = sources_for([chunk])[0]
+
+    assert source.image == "https://img/moonveil.png"
+    assert source.kind == "weapon"
+    assert source.facts == [("Type", "Katana"), ("Skill", "Transient Moonlight")]

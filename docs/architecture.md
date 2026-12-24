@@ -82,6 +82,7 @@ python -m ingest.clean_pages   # offline: clean            -> data/clean/pages.j
 python -m db.migrate             # apply backend/db/migrations/*.sql (tracked in schema_migrations)
 python -m ingest.embed_chunks    # offline: chunk + embed -> data/index/{chunks.jsonl, embeddings.npy}
 python -m ingest.load_db         # sync pages + chunks to Postgres (batched, resumable; --full)
+python -m ingest.fetch_images    # infobox image -> pages.image_url (wiki API, ~60 requests)
 python -m evals.retrieval        # hit@1 / hit@5 / MRR on evals/retrieval_questions.jsonl
 ```
 
@@ -91,6 +92,8 @@ python -m evals.retrieval        # hit@1 / hit@5 / MRR on evals/retrieval_questi
 - **Schema** (`0001_pages_and_chunks.sql`): `pages` (one row per wiki page, infobox as `jsonb`)
   and `chunks` (`content`, `section`, `embedding vector(384)`), an **HNSW** index with
   `vector_cosine_ops`, and `match_chunks(query_embedding, match_count)` in SQL.
+  `0002_page_images.sql` adds `pages.image_url` and makes `match_chunks` also return the
+  page's image, infobox type and infobox (drop + recreate: a return type can't be altered).
 - **Security:** RLS enabled with no policies (anon/authenticated read nothing), no automatic
   Data API grants, and `execute` on `match_chunks` revoked from public/anon/authenticated.
   The backend connects as the database owner.
@@ -168,7 +171,8 @@ frontend/src/
   components/CitationChip.tsx  chip + popup (title, section, wiki link); flips to stay visible
   components/Composer.tsx      textarea (Enter sends, Shift+Enter newline, 500-char counter, Stop)
   components/EmptyState.tsx    intro + example questions
-  components/Scenery.tsx       parallax silhouette layers behind/in front of the panel
+  components/Scenery.tsx       Limgrave backdrop, the Tarnished figure, fog and embers
+  components/CodexCard.tsx     image + infobox facts of the answer's main page
 ```
 
 - **Flow:** the question is added to the thread in a *searching* state; `sources` arrive first
@@ -181,16 +185,42 @@ frontend/src/
 - **Errors:** validation and 503 messages come from FastAPI's `detail`; a 5xx without JSON
   (Vite proxy, later a load balancer) reads as "server not reachable"; rate limits show a
   countdown before "Try again".
-- **Scenery:** original ink-wash SVGs (skyline with ruins, two horned giants, a wolf-helmed
-  knight, a dead branch, fog, embers). Pointer position becomes CSS variables; each layer
-  moves by its own depth factor, eased with `requestAnimationFrame` and idle when still.
-  Front layers only on wide screens and only over the panel border, never the text; all
-  layers ignore clicks. `prefers-reduced-motion` turns all motion off.
+- **Scenery:** see "EldenLore theme" below (it replaced the first SVG silhouettes).
 - **Checked in the browser** against the live backend: desktop 1440×900 and mobile 375×812,
   example question, typed question, list answer, citation popups (incl. flip near the top),
   Stop, backend down → error → backend up → Try again.
 - **Answer-quality note (for M6):** one list answer included Miquella as a Shardbearer, cited
   to the Shardbearers page, which does not say that. Faithfulness checks belong in the evals.
+
+## EldenLore theme (Milestone 4b)
+
+The UI is branded **EldenLore** (the repo and code stay GameLore).
+
+- **Art** (`frontend/public/art/`, credited in `CREDITS.md`): the user's Raging Wolf Tarnished
+  image and a Limgrave image. Originals stay in git-ignored `art-source/`;
+  `scripts/prepare_art.py` removes the Tarnished's flat background without AI: flood fill
+  from the border through background-coloured pixels, plus enclosed background-coloured holes
+  (the gap between arm and body), then a soft alpha ramp and de-matting of the grey fringe.
+  Output is WebP (Tarnished 126 KB with alpha, Limgrave 36 KB).
+- **Stage:** Limgrave fills the screen behind a vignette and dims once the chat starts; the
+  panel is smoked glass (`backdrop-filter: blur`). The Tarnished stands right of the panel on
+  the welcome screen and glides (1.2 s CSS transition of `left`/`height`) to the left of the
+  panel when the first question is asked; New chat sends it back. Positions keep it over the
+  panel border at most, never the text. Wide screens only; on mobile a small figure sits above
+  the intro. Pointer parallax and `prefers-reduced-motion` work as before.
+- **Item images:** wiki.gg has no `pageimages` API, so `ingest/fetch_images.py` reads the
+  infobox `| image =` field from the raw wikitext (3,511 of 4,047 pages), resolves 320 px
+  thumbnails with `prop=imageinfo` (50 files per request, 1 request/s), and stores the URL
+  in `pages.image_url` (3,294 pages). Region pages have no infobox image. The browser loads the
+  thumbnails straight from wiki.gg (hotlinking works; a missing image just hides itself).
+- **Sources carry more:** each source in the `sources` event now has `image`, `kind` (infobox
+  type) and `facts` (up to 4 infobox fields such as type, location, effect, chosen by
+  `prompt.codex_facts`). The LLM prompt is unchanged.
+- **Codex card** (screens ≥ 1280 px): beside the panel, the first *cited* source with an
+  image or facts (top retrieved while streaming), like an in-game item description.
+  Citation popups show a small thumbnail.
+- **Eval unchanged** after the migration (the ranking SQL is the same): hit@1 69%, hit@5 91%,
+  MRR 0.791.
 
 ## Milestones
 
@@ -201,6 +231,7 @@ frontend/src/
 | 2 | Chunking, embeddings, pgvector, retrieval eval set | ✅ |
 | 3 | `/chat` RAG endpoint with citations and streaming | ✅ |
 | 4 | Chat UI | ✅ |
+| 4b | EldenLore theme, item images, codex card | ✅ |
 | 5 | Auth, chat history, Row Level Security | ⏳ next |
 | 6 | Hybrid search, query rewriting, better evals | |
 | 7 | Spoiler mode | |

@@ -1,4 +1,6 @@
-// What a first-time visitor sees: one line about GameLore and example questions.
+// What a first-time visitor sees: one line about EldenLore and example questions.
+// On small screens (where the large Tarnished beside the panel is hidden) a smaller
+// Tarnished stands above the intro instead.
 
 const EXAMPLES = [
   "Who are Rennala's children?",
@@ -11,8 +13,17 @@ const EXAMPLES = [
 
 export function EmptyState({ onPick }: { onPick: (question: string) => void }) {
   return (
-    <div className="flex flex-col items-center py-10 text-center sm:py-16">
-      <p className="max-w-md font-serif text-xl leading-relaxed text-ink-soft italic">
+    <div className="flex flex-col items-center py-6 text-center sm:py-12">
+      <img
+        src="/art/tarnished.webp"
+        alt=""
+        aria-hidden="true"
+        className="mb-4 h-48 drop-shadow-[0_0_20px_rgb(0_0_0/0.8)] lg:hidden"
+      />
+      <p className="font-display text-sm tracking-[0.3em] text-gold-deep uppercase">
+        Rise, Tarnished
+      </p>
+      <p className="mt-3 max-w-md font-serif text-xl leading-relaxed text-ink-soft italic">
         Ask about the lore, items, places and people of the Lands Between. Every answer cites
         the wiki pages it comes from.
       </p>

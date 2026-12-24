@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import psycopg
 
@@ -18,6 +18,10 @@ class RetrievedChunk:
     section: str
     content: str
     similarity: float  # cosine similarity, 1.0 = same direction
+    # Page data for the UI (migration 0002). Defaults keep older callers and tests working.
+    image_url: str | None = None
+    infobox_type: str | None = None
+    infobox: dict[str, str] = field(default_factory=dict)
 
 
 def search(
@@ -34,8 +38,8 @@ def search(
     """
     query_vector = embedder.embed_query(question, use_prefix=use_query_prefix)
     rows = conn.execute(
-        "select chunk_id, page_id, title, url, section, content, similarity"
-        " from public.match_chunks(%s, %s)",
+        "select chunk_id, page_id, title, url, section, content, similarity,"
+        " image_url, infobox_type, infobox from public.match_chunks(%s, %s)",
         (query_vector, k),
     ).fetchall()
-    return [RetrievedChunk(*row) for row in rows]
+    return [RetrievedChunk(*row[:9], infobox=row[9] or {}) for row in rows]

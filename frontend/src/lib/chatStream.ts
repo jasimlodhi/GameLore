@@ -18,6 +18,9 @@ export interface Source {
   section: string;
   url: string;
   similarity: number;
+  image?: string | null; // thumbnail on the wiki
+  kind?: string | null; // infobox type, e.g. "weapon", "character"
+  facts?: [string, string][]; // a few infobox facts (label, value)
 }
 
 export type ChatEvent =

@@ -85,6 +85,15 @@ export function CitationChip({ n, source }: { n: number; source: Source | undefi
                 : "left-1/2 -translate-x-1/2"
           }`}
         >
+          {source.image && (
+            <img
+              src={source.image}
+              alt=""
+              loading="lazy"
+              onError={(e) => (e.currentTarget.style.display = "none")}
+              className="float-right mb-1 ml-2 size-12 rounded bg-night/60 object-contain"
+            />
+          )}
           <span className="block font-medium text-ink">{source.title}</span>
           <span className="mt-0.5 block text-xs text-ink-soft">{source.section}</span>
           <a

@@ -8,3 +8,7 @@ ruff>=0.6
 # No prebuilt wheel for Python 3.14 on Windows yet. If install fails asking for
 # "Microsoft Visual C++", set WITH_EXTENSION=0 to use the pure-Python parser.
 mwparserfromhell>=0.7,<0.8
+
+# scripts/prepare_art.py (one-off image processing for frontend/public/art)
+pillow>=10
+numpy>=1.26

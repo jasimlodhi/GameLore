@@ -68,6 +68,7 @@ Then, with `DATABASE_URL` set in `backend/.env` (Supabase session pooler):
 python -m db.migrate           # create tables, pgvector index, search function
 python -m ingest.embed_chunks  # chunk + embed locally (~20 min on a laptop CPU)
 python -m ingest.load_db       # upload to Supabase
+python -m ingest.fetch_images  # item/character image URLs from the wiki (~1 min)
 python -m evals.retrieval      # measure retrieval quality
 ```
 
