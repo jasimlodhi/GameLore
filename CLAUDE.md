@@ -31,7 +31,7 @@ pipeline. It is a learning and portfolio project for a deployment-engineer role.
    money before adding it.
 6. **Tests for important logic** (chunking, retrieval, prompt building, auth checks, API
    routes). CI must stay green: `ruff check .`, `ruff format --check .`, `pytest`,
-   `npm run build`, and the backend Docker build.
+   `npm test`, `npm run build`, and the backend Docker build.
 7. **Keep `docs/architecture.md` updated** when a decision, component or milestone status
    changes.
 8. **No LangChain (or similar frameworks) for the core RAG pipeline.** Fetch, chunk, embed,
@@ -68,6 +68,7 @@ Frontend (from `frontend/`):
 npm ci
 npm run dev       # http://localhost:5173, /api is proxied to :8000
 npm run build     # type-check + production build
+npm test          # Vitest unit tests (SSE parser, citations)
 ```
 
 Docker (repo root): `docker compose up --build`

@@ -44,6 +44,11 @@ Supabase Auth      Supabase Postgres + pgvector
 | Citations | Numbered sources `[n]` + a streaming citation filter | gpt-oss natively cites as `【1†L1-L2】`; the filter rewrites that to `[1]` even when split across tokens |
 | API DB access | `psycopg_pool` (1–4 connections, checked before use, autocommit) | A new connection to Sydney costs ~1 s; the pooler drops idle connections; autocommit saves a round trip |
 | Model in Docker | Downloaded at image build, `HF_HUB_OFFLINE=1` at runtime | Containers start ready and never depend on Hugging Face |
+| Chat UI streaming | `fetch` + a small SSE parser (not `EventSource`) | `EventSource` only does GET; fetch also allows Stop via `AbortController` |
+| Answer rendering | `react-markdown` (no raw HTML), `[n]` → citation chips with hover/tap popups | Model output can't inject markup; sources stay one hover away |
+| Look and art | Dark grey parchment, pale-ink text, original SVG silhouettes in parallax layers | Game art is copyrighted; original art is safe to publish. Motion off for reduced-motion users |
+| Fonts | Cinzel + EB Garamond (OFL) via `@fontsource`, bundled | No requests to Google Fonts (visitor privacy), works offline |
+| Frontend tests | Vitest for the stream parser and citation logic | The logic most likely to break silently; runs in CI |
 
 ## Ingestion (Milestone 1)
 
@@ -152,6 +157,41 @@ POST /api/chat   {"question": "..."}   (1-500 characters)
   max HP") get an honest "the excerpts don't cover it" instead of an invented answer.
 - **Not yet:** conversation history/follow-ups (M5–M6), per-user rate limiting (with auth, M5).
 
+## Chat UI (Milestone 4)
+
+```
+frontend/src/
+  lib/chatStream.ts      fetch POST /api/chat, SSE parser, typed events, HTTP error messages
+  lib/citations.ts       [1] / [1, 3] -> "#cite-N" Markdown links
+  hooks/useChat.ts       thread state: searching -> streaming -> done | stopped | error
+  components/Answer.tsx  question bubble, Markdown answer, status, error + retry countdown
+  components/CitationChip.tsx  chip + popup (title, section, wiki link); flips to stay visible
+  components/Composer.tsx      textarea (Enter sends, Shift+Enter newline, 500-char counter, Stop)
+  components/EmptyState.tsx    intro + example questions
+  components/Scenery.tsx       parallax silhouette layers behind/in front of the panel
+```
+
+- **Flow:** the question is added to the thread in a *searching* state; `sources` arrive first
+  ("Consulting 5 wiki excerpts…"), tokens append as they stream (with a cursor), `done` or
+  `error` ends it. Stop aborts the fetch; the backend closes the Groq stream.
+- **Citations:** `[n]` in the answer become gold chips. Hover, keyboard focus or tap opens a
+  popup with the page title, section and an "Open on the wiki" link; Escape or clicking
+  elsewhere closes a pinned popup. The popup measures its space and flips below / shifts
+  sideways so the scroll area never clips it.
+- **Errors:** validation and 503 messages come from FastAPI's `detail`; a 5xx without JSON
+  (Vite proxy, later a load balancer) reads as "server not reachable"; rate limits show a
+  countdown before "Try again".
+- **Scenery:** original ink-wash SVGs (skyline with ruins, two horned giants, a wolf-helmed
+  knight, a dead branch, fog, embers). Pointer position becomes CSS variables; each layer
+  moves by its own depth factor, eased with `requestAnimationFrame` and idle when still.
+  Front layers only on wide screens and only over the panel border, never the text; all
+  layers ignore clicks. `prefers-reduced-motion` turns all motion off.
+- **Checked in the browser** against the live backend: desktop 1440×900 and mobile 375×812,
+  example question, typed question, list answer, citation popups (incl. flip near the top),
+  Stop, backend down → error → backend up → Try again.
+- **Answer-quality note (for M6):** one list answer included Miquella as a Shardbearer, cited
+  to the Shardbearers page, which does not say that. Faithfulness checks belong in the evals.
+
 ## Milestones
 
 | # | Milestone | Status |
@@ -160,8 +200,8 @@ POST /api/chat   {"question": "..."}   (1-500 characters)
 | 1 | Fetch and clean core wiki pages | ✅ |
 | 2 | Chunking, embeddings, pgvector, retrieval eval set | ✅ |
 | 3 | `/chat` RAG endpoint with citations and streaming | ✅ |
-| 4 | Chat UI | ⏳ next |
-| 5 | Auth, chat history, Row Level Security | |
+| 4 | Chat UI | ✅ |
+| 5 | Auth, chat history, Row Level Security | ⏳ next |
 | 6 | Hybrid search, query rewriting, better evals | |
 | 7 | Spoiler mode | |
 | 8 | Voice | |

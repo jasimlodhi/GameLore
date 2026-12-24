@@ -4,7 +4,7 @@ An AI-powered Elden Ring encyclopedia and chat assistant, built on a custom
 Retrieval-Augmented Generation (RAG) pipeline: Python, FastAPI, Supabase
 Postgres + pgvector, local embeddings and Groq-hosted LLMs. Planned deployment: AWS (free tier).
 
-> Status: **Milestone 3: streaming `/api/chat` with citations done** (retrieval hit@5 91% on a 35-question eval). See [docs/architecture.md](docs/architecture.md).
+> Status: **Milestone 4: chat UI done** (streaming answers with citation popups; retrieval hit@5 91% on a 35-question eval). See [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 

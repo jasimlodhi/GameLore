@@ -23,3 +23,6 @@ data/
 Thumbs.db
 .vscode/
 .idea/
+
+# Original artwork / screenshots (processed copies live in frontend/public/art)
+art-source/
