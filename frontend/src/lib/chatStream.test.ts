@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatHttpError, SseParser, streamChat, type ChatEvent } from "./chatStream";
+import { authHeaders } from "./supabase";
+
+// Guests by default; one test signs in.
+vi.mock("./supabase", () => ({ authHeaders: vi.fn(async () => ({})) }));
 
 function sse(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -63,10 +67,34 @@ describe("streamChat", () => {
     const events = await collect();
 
     expect(events.map((e) => e.type)).toEqual(["sources", "token", "token", "done"]);
-    expect(events[3]).toEqual({ type: "done", cited: [1], finishReason: "stop" });
+    expect(events[3]).toEqual({
+      type: "done",
+      cited: [1],
+      finishReason: "stop",
+      conversationId: null,
+    });
     const [, init] = fetchMock.mock.calls[0];
     expect(fetchMock.mock.calls[0][0]).toBe("/api/chat");
     expect(JSON.parse(init.body)).toEqual({ question: "Who is Ranni?" });
+  });
+
+  it("sends the sign-in token and conversation id, and reads the saved chat id", async () => {
+    vi.mocked(authHeaders).mockResolvedValueOnce({ Authorization: "Bearer tok" });
+    const fetchMock = vi.fn(async () =>
+      streamingResponse([sse("done", { cited: [], finish_reason: "stop", conversation_id: "c1" })]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const events: ChatEvent[] = [];
+    for await (const event of streamChat("And her children?", undefined, "c1")) events.push(event);
+
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    expect(JSON.parse(init.body as string)).toEqual({
+      question: "And her children?",
+      conversation_id: "c1",
+    });
+    expect(events[0]).toMatchObject({ type: "done", conversationId: "c1" });
   });
 
   it("passes on an error event with its retry time", async () => {
@@ -121,6 +149,24 @@ describe("streamChat", () => {
     );
 
     await expect(collect()).rejects.toThrow("at most 500 characters");
+  });
+
+  it("passes a 429's Retry-After on so the UI can count down", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ detail: "Try again in 42 s." }), {
+            status: 429,
+            headers: { "Retry-After": "42" },
+          }),
+      ),
+    );
+
+    const error = await collect().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ChatHttpError);
+    expect((error as ChatHttpError).status).toBe(429);
+    expect((error as ChatHttpError).retryAfter).toBe(42);
   });
 
   it("reports an unreachable server when a proxy answers 5xx without JSON", async () => {

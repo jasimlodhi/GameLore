@@ -108,9 +108,10 @@ export function SceneryBack({ dim }: { dim: boolean }) {
 
 /**
  * The Tarnished, in front of the panel on wide screens. Welcome: large, just right of the
- * panel. Chat: smaller, just left of the panel (overlapping only its border).
+ * panel. Chat: smaller, just left of the panel (overlapping only its border). While the
+ * sidebar is open over the left side, the figure fades out (it would stand behind it).
  */
-export function Tarnished({ chatting }: { chatting: boolean }) {
+export function Tarnished({ chatting, faded = false }: { chatting: boolean; faded?: boolean }) {
   const height = chatting ? 74 : 86; // vh
   const width = height * TARNISHED_ASPECT; // vh
   // The panel is max-w-3xl (768px incl. 16px page padding) and centred, so its border sits
@@ -126,7 +127,7 @@ export function Tarnished({ chatting }: { chatting: boolean }) {
           src="/art/tarnished.webp"
           alt=""
           className="tarnished absolute bottom-[-1vh] max-w-none select-none"
-          style={{ left, height: `${height}vh` }}
+          style={{ left, height: `${height}vh`, opacity: faded ? 0 : 1 }}
           draggable={false}
         />
       </Layer>

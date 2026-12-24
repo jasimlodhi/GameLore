@@ -6,7 +6,7 @@ Why pydantic-settings?
     required is missing. That means a misconfigured deployment crashes
     immediately with a clear error instead of failing on the first request.
 
-Secrets (DATABASE_URL, GROQ_API_KEY, later the Supabase service-role key) are SecretStr:
+Secrets (DATABASE_URL, GROQ_API_KEY) are SecretStr:
 NEVER hardcoded, NEVER logged, NEVER sent to the frontend.
 """
 
@@ -59,6 +59,17 @@ class Settings(BaseSettings):
     chat_max_tokens: int = 1024
     # How many chunks the LLM sees as sources.
     retrieval_k: int = 5
+
+    # --- Auth (Milestone 5) ---
+    # Supabase project URL (public). Used to verify sign-in tokens with the project's public
+    # signing keys. Optional: without it everyone is a guest and saved chats are off.
+    supabase_url: str | None = None
+
+    # Questions per visitor in a sliding window (Groq's free tier allows ~5 questions a
+    # minute in total, so these protect the shared quota).
+    rate_limit_window: float = 600  # seconds
+    rate_limit_guest: int = 8
+    rate_limit_user: int = 25
 
 
 @lru_cache

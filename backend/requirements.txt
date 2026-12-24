@@ -11,3 +11,6 @@ fastembed>=0.6,<1
 
 # Chat (Milestone 3): async HTTP client for the Groq API
 httpx>=0.27,<1
+
+# Auth (Milestone 5): verify Supabase access tokens (ES256) with the project's public keys
+pyjwt[crypto]>=2.9,<3

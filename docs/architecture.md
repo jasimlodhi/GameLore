@@ -80,6 +80,7 @@ python -m ingest.clean_pages   # offline: clean            -> data/clean/pages.j
 
 ```
 python -m db.migrate             # apply backend/db/migrations/*.sql (tracked in schema_migrations)
+python -m db.check_rls           # prove RLS isolation on the chat tables (rolled back)
 python -m ingest.embed_chunks    # offline: chunk + embed -> data/index/{chunks.jsonl, embeddings.npy}
 python -m ingest.load_db         # sync pages + chunks to Postgres (batched, resumable; --full)
 python -m ingest.fetch_images    # infobox image -> pages.image_url (wiki API, ~60 requests)
@@ -158,7 +159,7 @@ POST /api/chat   {"question": "..."}   (1-500 characters)
 - **Live check:** answers cite correctly ("Rennala's children" → `[1][2][5]`); out-of-scope
   questions ("best pizza topping in Limgrave") and retrieval misses ("talisman that increases
   max HP") get an honest "the excerpts don't cover it" instead of an invented answer.
-- **Not yet:** conversation history/follow-ups (M5–M6), per-user rate limiting (with auth, M5).
+- **Not yet:** follow-up understanding (M6). Saved chats and rate limits: see Milestone 5.
 
 ## Chat UI (Milestone 4)
 
@@ -222,6 +223,90 @@ The UI is branded **EldenLore** (the repo and code stay GameLore).
 - **Eval unchanged** after the migration (the ranking SQL is the same): hit@1 69%, hit@5 91%,
   MRR 0.791.
 
+## Auth and saved chats (Milestone 5)
+
+Choices: **email + password** sign-in only, and **guests can chat**; signing in adds saved
+chats. **Email confirmation is off** for now: Supabase's built-in mailer only delivers to the
+project's team members, so public sign-ups could never confirm. Revisit at deployment (M10)
+with a free SMTP provider (e.g. Brevo, 300 emails/day).
+
+- **Tokens** (`app/auth.py`): the browser signs in with Supabase and sends the access token
+  as `Authorization: Bearer`. The backend verifies it with the project's **public** ES256 key
+  from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` (PyJWT, keys cached an hour), checking
+  signature, expiry (30 s leeway), audience `authenticated`, issuer and `role`. Only ES256/RS256
+  are accepted (blocks `alg: none` and HS256 key confusion). No token = guest; a bad or
+  expired token = **401**, never a silent guest. No Supabase secret is stored anywhere:
+  the frontend uses the public publishable key, the backend only the project URL.
+  `GET /api/me` returns the signed-in user.
+- **Schema** (`0003_conversations.sql`): `conversations` (owner, title, timestamps) and
+  `messages` (role, content, `sources` jsonb, `cited` numbers; `user_id` copied from the
+  conversation so policies stay a column check). Messages are never edited.
+- **RLS:** users manage only their own conversations; they read/delete only their own
+  messages and may add messages only to a conversation they own. `anon` has no table
+  privileges. The backend connects as the database owner (which bypasses RLS), so for these
+  tables it switches to the `authenticated` role with the user's claims inside a transaction,
+  the way Supabase's own Data API works; RLS then also guards our server code.
+- **Proof:** `python -m db.check_rls` creates two throwaway users, acts as each, checks
+  isolation (read, insert into another's chat, rename, delete, impersonate; guest access) and
+  rolls everything back: 7/7 pass.
+- **Chat store** (`app/history.py`): every query runs in `as_user()`, one transaction that
+  starts with `select set_config('role', 'authenticated', true), set_config('request.jwt.claims',
+  ..., true)` (one round trip; both are `SET LOCAL`, so the pooled connection returns clean as
+  the owner). Search and saved chats share one connection pool (`services.get_pool`).
+- **Endpoints** (sign-in required, 401 otherwise): `GET /api/conversations` (newest first),
+  `GET /api/conversations/{id}` (with messages), `PATCH` (rename, 1–120 chars, whitespace
+  tidied), `DELETE` (cascades to messages). Another user's chat is a plain 404.
+- **Saving from `/api/chat`:** guests are never saved. For a signed-in user the finished
+  question + answer (with sources and cited numbers) are stored before `done`, which carries
+  `conversation_id` and `saved`. A new chat's title is the first question (≤ 80 chars, cut at
+  a word). `conversation_id` in the request continues a chat: 401 for guests, 404 if it isn't
+  yours (checked before any LLM call). Stopped or failed answers are not saved; a failed save
+  is logged and the answer is still delivered (`saved: false`).
+- **Rate limit** (`app/ratelimit.py`): sliding window per visitor on `/api/chat`, guests by
+  client IP (8 questions / 10 min) and signed-in users by account (25 / 10 min), configurable
+  via `RATE_LIMIT_*`. Over the limit: **429** + `Retry-After`; the UI counts down before
+  "Try again". Groq's free tier (~5 questions a minute in total) is the shared resource being
+  protected. Counters are in process memory: correct for one container; several instances
+  would need Redis, and behind a load balancer the client IP must come from the trusted
+  proxy's `X-Forwarded-For` (uvicorn `--proxy-headers`), both noted for M10.
+- **Checked by hand:** sign-up and sign-in with a real account, asking while signed in,
+  reload keeps the session, reopen, rename and delete a saved chat (user-tested in their own
+  browser); guest flow, sidebar and dialog in the browser pane on desktop and mobile.
+- **Tests:** an in-memory `FakeChatStore` mimics RLS isolation for route tests;
+  `tests/conftest.py` gives every test settings without `backend/.env`, so no test can reach
+  Supabase or Groq. The real store was checked live with throwaway users (then deleted).
+- **Frontend:** `lib/supabase.ts` (Supabase browser client, sign-in only; session in
+  localStorage, auto-refreshed), `hooks/useAuth.ts` (email/password sign-up, sign-in, sign-out,
+  friendly errors), `lib/conversations.ts` (saved-chat API + stored messages → exchanges).
+  `streamChat` sends `Authorization: Bearer` and the current `conversation_id`; `done`'s id
+  becomes the open chat. `AuthDialog` is a native `<dialog>`. The **sidebar** (`Sidebar.tsx`)
+  slides over the left (outside click or Escape closes it; focus returns to the toggle; `inert`
+  when closed) with **Chats** (new, open, rename inline, delete with confirm; the row icons are
+  always faintly visible) and a **Codex** placeholder. Its toggle is **one fixed button at the
+  top-left, above the sidebar** (☰ ↔ ×): an in-header button was covered by the open sidebar on
+  windows narrower than ~1100 px. Component tests (`Sidebar.test.tsx`, `App.test.tsx`, Testing
+  Library + jsdom) click through rename, delete, open and toggle against a fake API; the Tarnished fades out while it is open during a chat. Signing out clears the
+  open chat. The Supabase library pushes the bundle over Vite's 500 KB warning (fine for now;
+  could be split later).
+
+## Planned layout: sidebar (Milestones 5 and 5b)
+
+Decided 2026-12-24, before Milestone 5:
+
+- **Everything stays where it is now.** The Tarnished stands right of the panel on the
+  welcome screen and glides to the left when the chat starts; the codex card stays right.
+- **Collapsible sidebar on the left**, closed by default (a small toggle button shows it
+  exists). It slides in *over* the left side without moving the panel or the codex card.
+  While it is open the Tarnished fades out (opacity only, ~0.3 s) and fades back in when it
+  closes; on the welcome screen nothing needs to fade. Phones: a full-height drawer.
+  Reduced motion: no slide or fade.
+- **Tabs:** *Chats* (saved conversations, Milestone 5) and *Codex* (Milestone 5b).
+- **Codex (5b):** categories Weapons, Armor, Items, Bosses (+ enemies), Characters, Locations
+  (location, dungeon, legacy dungeon, evergaol, region, subregion) and Lore (+ factions), from
+  `pages.infobox_type`; title search. Quests are left out (the wiki has no quest type).
+  An entry opens an **encyclopedia page** in the panel (image, infobox facts, intro) from our
+  own database: instant, no LLM call. "Ask about this" hands it to the chat.
+
 ## Milestones
 
 | # | Milestone | Status |
@@ -232,9 +317,10 @@ The UI is branded **EldenLore** (the repo and code stay GameLore).
 | 3 | `/chat` RAG endpoint with citations and streaming | ✅ |
 | 4 | Chat UI | ✅ |
 | 4b | EldenLore theme, item images, codex card | ✅ |
-| 5 | Auth, chat history, Row Level Security | ⏳ next |
+| 5 | Auth, saved chats, Row Level Security, sidebar with Chats tab | ✅ |
+| 5b | Codex sidebar tab and encyclopedia entries | ⏳ next |
 | 6 | Hybrid search, query rewriting, better evals | |
 | 7 | Spoiler mode | |
 | 8 | Voice | |
-| 9 | Encyclopedia pages, bookmarks, polish | |
+| 9 | Bookmarks, polish | |
 | 10 | AWS deployment | |

@@ -11,6 +11,7 @@
 // unfinished tail of the buffer until the next chunk completes it.
 
 import { API_BASE_URL } from "./api";
+import { authHeaders } from "./supabase";
 
 export interface Source {
   n: number;
@@ -26,7 +27,13 @@ export interface Source {
 export type ChatEvent =
   | { type: "sources"; sources: Source[] }
   | { type: "token"; text: string }
-  | { type: "done"; cited: number[]; finishReason: string | null }
+  | {
+      type: "done";
+      cited: number[];
+      finishReason: string | null;
+      /** Set when the exchange was saved (signed-in users). */
+      conversationId: string | null;
+    }
   | { type: "error"; message: string; retryAfter: number | null };
 
 export interface RawEvent {
@@ -74,7 +81,12 @@ export function toChatEvent(raw: RawEvent): ChatEvent | null {
     case "token":
       return { type: "token", text: String(data.text ?? "") };
     case "done":
-      return { type: "done", cited: data.cited ?? [], finishReason: data.finish_reason ?? null };
+      return {
+        type: "done",
+        cited: data.cited ?? [],
+        finishReason: data.finish_reason ?? null,
+        conversationId: data.conversation_id ?? null,
+      };
     case "error":
       return {
         type: "error",
@@ -86,30 +98,49 @@ export function toChatEvent(raw: RawEvent): ChatEvent | null {
   }
 }
 
-/** An HTTP error before the stream started (bad input, backend not configured, DB down). */
+/** An HTTP error before the stream started (bad input, rate limit, not configured, DB down). */
 export class ChatHttpError extends Error {
   readonly status: number;
+  /** Seconds to wait before retrying (from a 429's Retry-After header), if given. */
+  readonly retryAfter: number | null;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, retryAfter: number | null = null) {
     super(message);
     this.name = "ChatHttpError";
     this.status = status;
+    this.retryAfter = retryAfter;
   }
+}
+
+function retryAfterSeconds(response: Response): number | null {
+  const value = Number(response.headers.get("Retry-After"));
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 export async function* streamChat(
   question: string,
   signal?: AbortSignal,
+  conversationId: string | null = null,
 ): AsyncGenerator<ChatEvent> {
   const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ question }),
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      ...(await authHeaders()), // signed-in users: their answers are saved
+    },
+    body: JSON.stringify(
+      conversationId ? { question, conversation_id: conversationId } : { question },
+    ),
     signal,
   });
 
   if (!response.ok || !response.body) {
-    throw new ChatHttpError(response.status, await errorMessage(response));
+    throw new ChatHttpError(
+      response.status,
+      await errorMessage(response),
+      retryAfterSeconds(response),
+    );
   }
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
