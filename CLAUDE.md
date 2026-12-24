@@ -70,7 +70,7 @@ Frontend (from `frontend/`):
 npm ci
 npm run dev       # http://localhost:5173, /api is proxied to :8000
 npm run build     # type-check + production build
-npm test          # Vitest unit tests (SSE parser, citations)
+npm test          # Vitest: unit + component tests (jsdom, Testing Library)
 ```
 
 Docker (repo root): `docker compose up --build`

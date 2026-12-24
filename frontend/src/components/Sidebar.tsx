@@ -1,9 +1,11 @@
 // Collapsible sidebar that slides in over the left side (nothing else moves).
-// Tabs: Chats (saved conversations) and Codex (browse the wiki, Milestone 5b).
+// Tabs: Chats (saved conversations) and Codex (browse the wiki). Both stay mounted, so
+// switching tabs keeps the codex list and search where they were.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { AuthUser } from "../hooks/useAuth";
+import { CodexBrowser } from "./CodexBrowser";
 import { relativeDay, type ConversationSummary } from "../lib/conversations";
 
 type Tab = "chats" | "codex";
@@ -21,6 +23,8 @@ export function Sidebar({
   onOpenChat,
   onRename,
   onDelete,
+  activeEntryId,
+  onOpenEntry,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,6 +38,8 @@ export function Sidebar({
   onOpenChat: (id: string) => void;
   onRename: (id: string, title: string) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
+  activeEntryId: number | null;
+  onOpenEntry: (id: number) => void;
 }) {
   const [tab, setTab] = useState<Tab>("chats");
   const panel = useRef<HTMLElement>(null);
@@ -86,14 +92,10 @@ export function Sidebar({
         <div className="gold-rule mx-4" />
 
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-          {tab === "codex" ? (
-            <p className="px-2 py-6 text-center font-serif text-ink-soft italic">
-              Browse weapons, armor, bosses, characters and places of the Lands Between.
-              <span className="mt-2 block font-sans text-xs text-ink-faint not-italic">
-                Coming in the next milestone.
-              </span>
-            </p>
-          ) : !user ? (
+          <div role="tabpanel" aria-label="Codex" hidden={tab !== "codex"}>
+            <CodexBrowser activeId={activeEntryId} onOpenEntry={onOpenEntry} />
+          </div>
+          {tab !== "chats" ? null : !user ? (
             <div className="px-2 py-6 text-center">
               <p className="font-serif text-ink-soft italic">
                 Sign in to keep your chats and return to them later.

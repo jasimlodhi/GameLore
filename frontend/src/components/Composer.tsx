@@ -1,5 +1,6 @@
 // The message box. Enter sends, Shift+Enter adds a line. While an answer is
-// streaming, the send button becomes a Stop button.
+// streaming, the send button becomes a Stop button. A `draft` (e.g. from a codex entry's
+// "Ask about this") replaces the text and focuses the box, but is never sent by itself.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
@@ -9,14 +10,26 @@ export function Composer({
   busy,
   onSend,
   onStop,
+  draft = null,
 }: {
   busy: boolean;
   onSend: (question: string) => void;
   onStop: () => void;
+  draft?: { text: string; nonce: number } | null; // nonce: the same text can be drafted twice
 }) {
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const tooLong = text.length > MAX_QUESTION;
+
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text);
+    const el = box.current;
+    if (el) {
+      el.focus();
+      requestAnimationFrame(() => el.setSelectionRange(draft.text.length, draft.text.length));
+    }
+  }, [draft]);
 
   // Grow with the text up to ~6 lines, then scroll.
   useEffect(() => {

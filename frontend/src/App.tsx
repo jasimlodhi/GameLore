@@ -3,12 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ExchangeView } from "./components/Answer";
 import { AuthDialog } from "./components/AuthDialog";
 import { CodexCard, featuredSource } from "./components/CodexCard";
+import { CodexEntry } from "./components/CodexEntry";
 import { Composer } from "./components/Composer";
 import { EmptyState } from "./components/EmptyState";
 import { SceneryBack, Tarnished } from "./components/Scenery";
 import { Sidebar } from "./components/Sidebar";
 import { useAuth } from "./hooks/useAuth";
 import { useChat } from "./hooks/useChat";
+import { useEntryRoute } from "./hooks/useEntryRoute";
+import { askAbout } from "./lib/codex";
 import {
   deleteConversation,
   listConversations,
@@ -37,6 +40,18 @@ export default function App() {
     useChat(refreshChats); // a saved answer moves its chat to the top of the list
   const scroller = useRef<HTMLDivElement>(null);
   const chatting = exchanges.length > 0;
+
+  // An open codex entry replaces the chat in the panel; the chat itself is kept.
+  const { entryId, openEntry, closeEntry } = useEntryRoute();
+  const reading = entryId !== null;
+  const [draft, setDraft] = useState<{ text: string; nonce: number } | null>(null);
+  const busyScene = chatting || reading; // the Tarnished steps aside, the scenery dims
+
+  // A new entry starts at its top; closing one returns to the latest answer.
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = entryId === null ? el.scrollHeight : 0;
+  }, [entryId]);
 
   // Signing in loads the chat list; signing out forgets it and the open chat.
   const userId = auth.user?.id ?? null;
@@ -69,15 +84,34 @@ export default function App() {
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   const isSmallScreen = () => window.matchMedia("(max-width: 1023px)").matches;
+  // Below ~1400 px the open sidebar overlaps the panel's text, so reading closes it.
+  const sidebarCoversPanel = () => window.matchMedia("(max-width: 1407px)").matches;
+
+  function openCodexEntry(id: number) {
+    if (sidebarCoversPanel()) setSidebarOpen(false);
+    openEntry(id);
+  }
+
+  function askAboutEntry(title: string) {
+    closeEntry();
+    setDraft({ text: askAbout(title), nonce: Date.now() });
+  }
+
+  function send(question: string) {
+    if (reading) closeEntry();
+    ask(question);
+  }
 
   async function openChat(id: string) {
     if (isSmallScreen()) setSidebarOpen(false); // the drawer covers the chat on phones
+    closeEntry();
     const error = await open(id);
     if (error) setChatsError(error);
   }
 
   function newChat() {
     clear();
+    closeEntry();
     if (isSmallScreen()) setSidebarOpen(false);
   }
 
@@ -104,7 +138,7 @@ export default function App() {
 
   return (
     <div className="relative h-dvh overflow-hidden">
-      <SceneryBack dim={chatting} />
+      <SceneryBack dim={busyScene} />
 
       <div className="relative z-10 mx-auto flex h-full max-w-3xl flex-col px-2 py-2 sm:px-4 sm:py-5">
         <main className="parchment flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-rule shadow-2xl shadow-black/70">
@@ -121,7 +155,7 @@ export default function App() {
                 {chatting && (
                   <button
                     type="button"
-                    onClick={clear}
+                    onClick={newChat}
                     className="rounded-md border border-rule px-3 py-1 font-sans text-xs text-ink-soft transition-colors hover:border-gold-deep hover:text-ink"
                   >
                     New chat
@@ -145,7 +179,15 @@ export default function App() {
             data-chat-scroll
             className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7"
           >
-            {loading ? (
+            {reading ? (
+              <CodexEntry
+                key={entryId}
+                id={entryId}
+                backLabel={chatting ? "Back to chat" : "Back"}
+                onBack={closeEntry}
+                onAsk={askAboutEntry}
+              />
+            ) : loading ? (
               <p className="py-12 text-center font-serif text-ink-soft italic">Opening the chat…</p>
             ) : chatting ? (
               <div className="space-y-10">
@@ -159,12 +201,12 @@ export default function App() {
                 ))}
               </div>
             ) : (
-              <EmptyState onPick={ask} />
+              <EmptyState onPick={send} />
             )}
           </div>
 
           <div className="border-t border-rule px-4 pt-3 pb-2 sm:px-6">
-            <Composer busy={busy} onSend={ask} onStop={stop} />
+            <Composer busy={busy} onSend={send} onStop={stop} draft={draft} />
             <p className="pb-1 text-center font-sans text-[0.7rem] leading-snug text-ink-faint">
               Answers come from{" "}
               <a
@@ -190,7 +232,7 @@ export default function App() {
       </div>
 
       {/* Codex card: wide screens only, right of the panel, once an answer has a subject. */}
-      {chatting && featured && (
+      {chatting && !reading && featured && (
         <div
           className="fixed top-[14vh] z-10 hidden w-[17rem] xl:block"
           style={{ left: "calc(50% + 404px)" }}
@@ -200,7 +242,7 @@ export default function App() {
       )}
 
       {/* On the welcome screen the figure stands on the right, clear of the sidebar. */}
-      <Tarnished chatting={chatting} faded={sidebarOpen && chatting} />
+      <Tarnished chatting={busyScene} faded={sidebarOpen && busyScene} />
 
       {/* One toggle for the sidebar, fixed top-left above it, so it works at any width. */}
       <button
@@ -232,6 +274,8 @@ export default function App() {
         onOpenChat={(id) => void openChat(id)}
         onRename={rename}
         onDelete={remove}
+        activeEntryId={entryId}
+        onOpenEntry={openCodexEntry}
       />
 
       <AuthDialog

@@ -282,14 +282,14 @@ with a free SMTP provider (e.g. Brevo, 300 emails/day).
   becomes the open chat. `AuthDialog` is a native `<dialog>`. The **sidebar** (`Sidebar.tsx`)
   slides over the left (outside click or Escape closes it; focus returns to the toggle; `inert`
   when closed) with **Chats** (new, open, rename inline, delete with confirm; the row icons are
-  always faintly visible) and a **Codex** placeholder. Its toggle is **one fixed button at the
+  always faintly visible) and a **Codex** tab (Milestone 5b, below). Its toggle is **one fixed button at the
   top-left, above the sidebar** (☰ ↔ ×): an in-header button was covered by the open sidebar on
   windows narrower than ~1100 px. Component tests (`Sidebar.test.tsx`, `App.test.tsx`, Testing
   Library + jsdom) click through rename, delete, open and toggle against a fake API; the Tarnished fades out while it is open during a chat. Signing out clears the
   open chat. The Supabase library pushes the bundle over Vite's 500 KB warning (fine for now;
   could be split later).
 
-## Planned layout: sidebar (Milestones 5 and 5b)
+## Sidebar layout (Milestones 5 and 5b)
 
 Decided 2026-12-24, before Milestone 5:
 
@@ -307,6 +307,53 @@ Decided 2026-12-24, before Milestone 5:
   An entry opens an **encyclopedia page** in the panel (image, infobox facts, intro) from our
   own database: instant, no LLM call. "Ask about this" hands it to the chat.
 
+## Codex: browse and read the wiki (Milestone 5b)
+
+The sidebar's **Codex** tab browses the stored pages; an entry opens as an encyclopedia page in
+the main panel. Everything comes straight from `pages`: no embedding, no LLM, no sign-in.
+
+- **Categories** (`app/codex.py`, one definition): Weapons (Melee, Bows & Crossbows, Shields,
+  Staves & Seals), Armor (Sets, Head, Chest, Arms, Legs), Items (Talismans, Sorceries,
+  Incantations, Spirit Ashes, Ashes of War, Skills, Tools, Key Items, Crafting, Arrows &
+  Bolts, Info), Bosses & Enemies, Characters (+ factions), Places (regions, legacy dungeons,
+  dungeons, locations) and Lore (+ schools of magic). A `Filter` matches on `infobox_type`,
+  the infobox's own `type` ("kind"), and untyped pages titled "… Set" (the wiki has no
+  infobox for armor sets). The same Filter produces the SQL for lists and the Python test for
+  counts, so counts always match lists. 3,787 of 4,047 pages are categorised; the rest
+  (overview pages) are found by search. Bosses are always labelled "Boss": a boss infobox's
+  `type` is its tier ("legend", "enemy").
+- **Search:** migration 0004 enables `pg_trgm` and a GIN trigram index on titles. `ILIKE`
+  finds substrings ("knife" → Black Knife), the `%` similarity operator finds typos ("moonvel"
+  → Moonveil, "rivers of blod" → Rivers of Blood). Ranking: exact title, then prefix, then
+  similarity. User text is escaped for `LIKE`.
+- **Entry text:** migration 0005 adds `pages.sections` (the cleaned sections as JSON). The
+  chunks can't be turned back into a page (long sections split, short ones packed), so the
+  loader stores the sections too; `load_db` backfilled the existing 4,047 pages in ~30 s
+  instead of a full re-upload. Database: 60 MB of 500 MB.
+- **API** (public, read-only, `Cache-Control: public, max-age=300` so a CDN can cache later):
+  `GET /api/codex/categories` (counts cached in-process for 10 min),
+  `GET /api/codex/pages?category=&group=&q=&offset=` (60 per page, one extra row tells if
+  there is more), `GET /api/codex/pages/{id}` (image, kind, all facts with readable labels,
+  sections, wiki URL, license, stub flag). Database errors → 503.
+- **Frontend:** `CodexBrowser.tsx` (categories → list with filter chips, search with a
+  250 ms debounce, "Load more"; stays mounted when switching tabs), `CodexEntry.tsx` (image,
+  intro, the first 8 facts with "Show all", sections with lists, sections over 900 characters
+  folded, wiki link and CC BY-SA credit; sets the tab title). While an entry is open the chat
+  is kept but hidden, the codex card hides and the Tarnished steps left as in a chat.
+  **"Ask about this"** returns to the chat with "Tell me about <title>." in the message box,
+  focused but not sent (no Groq call until the user sends). Typing a question while reading
+  also returns to the chat. On windows under 1,408 px opening an entry closes the sidebar
+  (it would cover the text).
+- **Links:** an open entry is `#/codex/<id>` (`useEntryRoute`). A hash route needs no router
+  library and no server rewrites on S3. History stays one level deep: opening from the chat
+  pushes a step, switching entries replaces it, closing steps back, so the browser's Back
+  always returns to the chat; a shared link is closed by replacing the URL.
+- **Checked by hand:** user-tested in their own browser; browser pane on desktop and mobile.
+- **Tests:** backend `test_codex.py` (filters, SQL/params alignment, counts, cache TTL,
+  labels, routes with a fake store); frontend `lib/codex.test.ts` (links, text → blocks,
+  query strings, errors), `Codex.test.tsx` (tab and entry), and `App.test.tsx` (open an entry
+  from the sidebar, Ask about this fills the box without a request).
+
 ## Milestones
 
 | # | Milestone | Status |
@@ -318,9 +365,22 @@ Decided 2026-12-24, before Milestone 5:
 | 4 | Chat UI | ✅ |
 | 4b | EldenLore theme, item images, codex card | ✅ |
 | 5 | Auth, saved chats, Row Level Security, sidebar with Chats tab | ✅ |
-| 5b | Codex sidebar tab and encyclopedia entries | ⏳ next |
+| 5b | Codex sidebar tab and encyclopedia entries | ✅ |
 | 6 | Hybrid search, query rewriting, better evals | |
 | 7 | Spoiler mode | |
 | 8 | Voice | |
 | 9 | Bookmarks, polish | |
 | 10 | AWS deployment | |
+
+### Planned for Milestone 9: sign-in prompts (no sign-in gate)
+
+The site stays open to guests: no sign-in page up front. A gate would slow first-time
+visitors (recruiters trying the demo), hide the welcome screen, and block shared Codex links.
+Instead, signing in is offered where it helps:
+
+- After a guest's first answer: a small line under it, "Sign in to save this chat and pick
+  it up later", with Sign in and Create account buttons.
+- On the guest rate-limit message: a Sign in button next to "Sign in for a higher limit".
+- In the sidebar's Chats tab for guests: "Sign in to keep your chats here" with a button.
+
+None of these change anything for signed-in users.

@@ -190,3 +190,9 @@ body {
 .sidebar {
   transition: translate 0.3s cubic-bezier(0.3, 0, 0.2, 1);
 }
+
+/* Thin, dark scrollbars that match the parchment (the default is a bright white bar). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule) transparent;
+}

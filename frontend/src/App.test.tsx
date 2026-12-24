@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
+import { fakeCodexApi } from "./test/codexFakes";
 
 vi.mock("./hooks/useAuth", () => ({
   useAuth: () => ({
@@ -44,6 +45,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
+      if (url.includes("/api/codex/")) return fakeCodexApi([])(url);
       requests.push(`${method} ${url}`);
       const id = url.split("/api/conversations/")[1];
       if (method === "GET" && url.endsWith("/api/conversations")) return json(chats);
@@ -63,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 
@@ -112,5 +115,24 @@ describe("App with the sidebar, signed in", () => {
     expect(screen.getByRole("button", { name: /open sidebar/i }).getAttribute("aria-expanded")).toBe(
       "false",
     );
+  });
+
+  it("opens a codex entry, then Ask about this fills in the question without sending", async () => {
+    const { user, sidebar } = await openSidebar();
+
+    await user.click(within(sidebar).getByRole("tab", { name: "Codex" }));
+    await user.click(await within(sidebar).findByRole("button", { name: /Weapons/ }));
+    await user.click(await within(sidebar).findByRole("button", { name: /Moonveil/ }));
+
+    expect(await screen.findByRole("heading", { name: "Moonveil" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/codex/9267");
+
+    await user.click(screen.getByRole("button", { name: "Ask about this" }));
+
+    await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+    const box = screen.getByRole("textbox", { name: "Ask about Elden Ring" }) as HTMLTextAreaElement;
+    expect(box.value).toBe("Tell me about Moonveil.");
+    expect(document.activeElement).toBe(box);
+    expect(requests.some((r) => r.includes("/api/chat"))).toBe(false);
   });
 });

@@ -3,11 +3,18 @@
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar } from "./Sidebar";
 
-afterEach(cleanup);
+// The Codex tab loads categories on mount; answer with none.
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]")));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const chats = [
   { id: "c1", title: "Who is Rennala?", updated_at: new Date().toISOString() },
@@ -28,6 +35,8 @@ function renderSidebar(overrides: Partial<Parameters<typeof Sidebar>[0]> = {}) {
     onOpenChat: vi.fn(),
     onRename: vi.fn(async () => null),
     onDelete: vi.fn(async () => null),
+    activeEntryId: null,
+    onOpenEntry: vi.fn(),
     ...overrides,
   };
   render(<Sidebar {...props} />);
